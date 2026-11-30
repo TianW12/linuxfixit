@@ -70,8 +70,8 @@ The fixes currently shipped in `catalog/catalog.yaml`:
 
 | Category | Title | Type | Admin? | Script |
 |---|---|---|---|---|
-| Printers | Print a label (Brother PT-P950NW) | script | no | `print-label.sh` |
-| Printers | FollowMe printer: set up or change the print queue | script | yes (asks itself) | `setup-followme-printer.sh` + `setup-followme-printer-root.sh` |
+| Label printer | Print a label (Brother PT-P950NW) | script | no | `print-label.sh` |
+| FollowMe printing | FollowMe printer: set up or change the print queue | script | yes (asks itself) | `setup-followme-printer.sh` + `setup-followme-printer-root.sh` |
 | Network | Auto-connect to DTUsecure (stop wallet prompt) | script | no | `fix-dtusecure-wifi.sh` |
 | Network drives | Clear stalled network drives (P and Q) | script | yes | `clear-network-drives.sh` |
 | Domain / Login | Domain login takes very long | script | yes | `fix-sssd-login.sh` |
@@ -84,6 +84,24 @@ The fixes currently shipped in `catalog/catalog.yaml`:
 
 > Adding a fix = drop a script in `catalog/fixes/` and add an entry to
 > `catalog/catalog.yaml`. No changes to `src/linuxfixit` are needed.
+
+### How the window is organised
+
+The app shows a **sidebar of topics** on the left and the chosen topic's fixes
+on the right, plus a search box that searches every fix. On a narrow window the
+sidebar becomes the first screen and a topic slides in with a back button.
+
+All of it is driven by `catalog/catalog.yaml`:
+
+| Key | Where | Effect |
+|---|---|---|
+| `categories:` (top level) | list of `name`, `icon`, `description` | Sidebar topics, top to bottom. `name` must match the fixes' `category`. Topics not listed are added at the end with a default icon. |
+| `featured: true` | on a fix | Shown as a big card with one large button at the top of its topic (used for the label printer). |
+| `icon:` | on a featured fix | The big picture on that card (falls back to the topic icon). |
+| `needs_admin: true` | on a fix with `privilege: none` | Shows the lock icon when the script asks for the admin password itself (FollowMe card). |
+
+Icons are symbolic icon names from the desktop's icon theme; the ones used are
+present in both Adwaita and Breeze.
 
 ## Install on a user machine
 

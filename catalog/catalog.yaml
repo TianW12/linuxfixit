@@ -2,11 +2,38 @@
 # type: script | manual      privilege: none | root
 format_version: 1
 
+# Sidebar topics, top to bottom. "name" must match the "category" of the fixes.
+# icon: a symbolic icon name from the desktop's icon theme (shown in the sidebar).
+# A fix with "featured: true" is shown as a big card with one large button at
+# the top of its topic. Topics not listed here are added at the end.
+categories:
+  - name: "Label printer"
+    icon: "insert-text-symbolic"
+    description: "Print text labels on the Brother PT-P950NW."
+  - name: "FollowMe printing"
+    icon: "printer-network-symbolic"
+    description: "Print to the FollowMe copiers and pick up your jobs with your card."
+  - name: "Network"
+    icon: "network-wireless-symbolic"
+    description: "Wi-Fi connection problems."
+  - name: "Network drives"
+    icon: "folder-remote-symbolic"
+    description: "Your P and Q drives."
+  - name: "Domain / Login"
+    icon: "avatar-default-symbolic"
+    description: "Signing in to this computer."
+  - name: "Office applications"
+    icon: "x-office-document-symbolic"
+    description: "Microsoft 365 shortcuts and OnlyOffice."
+  - name: "Optional software"
+    icon: "system-software-install-symbolic"
+    description: "Extra programs you can install."
+
 fixes:
 
-  # The app shows the groups in the order they first appear in this file.
+  # Order inside a topic = order in this list. Topic order = "categories" above.
 
-  # ===== PRINTERS =====
+  # ===== LABEL PRINTER =====
   # Print a label directly to the Brother PT-P950NW network label printer.
   # No Brother driver/SDK/serial number needed -- only the printer IP and a
   # network path to it (same subnet). The script runs a preflight check
@@ -17,12 +44,15 @@ fixes:
       Print a text label on the Brother PT-P950NW. The computer must be on the
       same network (subnet) as the printer. A short check runs first; if it
       passes, you can set the text, tape width, number of copies, and bold.
-    category: "Printers"
+    category: "Label printer"
+    featured: true
+    icon: "document-print-symbolic"     # big picture on the card
     type: script
     privilege: none
     script: print-label.sh
     button_label: "Print label"
 
+  # ===== FOLLOWME PRINTING =====
   # Set up (or move) the FollowMe copier queue. Two halves:
   #   setup-followme-printer.sh       runs as the user: asks destination, which old
   #                                   queues to remove, and the DTU login (zenity)
@@ -34,11 +64,12 @@ fixes:
   - id: followme-printer-setup
     title: "FollowMe printer: set up or change the print queue"
     description: >
-      Connects this PC to a FollowMe print server: asks for the server and queue
-      name, removes old FollowMe queues you tick (plotters are never touched),
-      and saves your DTU login so you are not asked for it on every print.
+      Connects this PC to a FollowMe copier queue: asks for the queue name,
+      removes old FollowMe queues you tick (plotters are never touched), and
+      saves your DTU login so you are not asked for it on every print.
       An administrator password will be requested.
-    category: "Printers"
+    category: "FollowMe printing"
+    needs_admin: true      # its script asks for the admin password itself
     type: script
     privilege: none
     script: setup-followme-printer.sh

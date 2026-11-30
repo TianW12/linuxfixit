@@ -216,6 +216,7 @@ class ManualStepsWindow(Adw.Window):
         report_btn.add_css_class("flat")
         report_btn.connect("clicked", self._report)
         report_row.add_suffix(report_btn)
+        report_grp.add(report_row)
         content.append(report_grp)
 
         # put everything in a scroller so long step lists can scroll
@@ -287,7 +288,7 @@ class ManualStepsWindow(Adw.Window):
             GLib.idle_add(win.append_line, f"\nError: {e}\n")
         GLib.idle_add(self._action_done, fix, button, win, rc)
 
-    def _action_done(self, fix, button, rc, out):
+    def _action_done(self, fix, button, win, rc):
         button.set_sensitive(True)
         button.set_label("Fix it")
         if rc in (126, 127):
@@ -368,29 +369,152 @@ class LiveOutputWindow(Adw.Window):
             self._status.add_css_class("error")
         self._close_btn.set_visible(True)   # show Close button when done
 
+DEFAULT_ICON = "applications-system-symbolic"
+
+
+def build_categories(catalog):
+    """Return the sidebar topics, in order: [{name, icon, description, fixes}].
+
+    Order and icons come from the optional top-level `categories:` list in
+    catalog.yaml. Any category used by a fix but missing from that list is
+    added at the end (in order of first appearance) with a default icon, so an
+    old catalog without `categories:` still works.
+    """
+    cats, by_name = [], {}
+    for c in catalog.get("categories") or []:
+        entry = {"name": c["name"], "icon": c.get("icon", DEFAULT_ICON),
+                 "description": c.get("description", ""), "fixes": []}
+        cats.append(entry)
+        by_name[entry["name"]] = entry
+    for fix in catalog["fixes"]:
+        name = fix.get("category", "General")
+        if name not in by_name:
+            by_name[name] = {"name": name, "icon": DEFAULT_ICON,
+                             "description": "", "fixes": []}
+            cats.append(by_name[name])
+        by_name[name]["fixes"].append(fix)
+    return [c for c in cats if c["fixes"]]       # hide topics with no fixes
+
+
 class FixHelperWindow(Adw.ApplicationWindow):
+    """Sidebar with one row per topic (left), the selected topic's fixes (right).
+
+    On a narrow window the split view collapses: the sidebar becomes the first
+    screen and the topic slides in on top of it, with a back button.
+    """
+
     def __init__(self, app, catalog):
         super().__init__(application=app, title="LinuxFixIt",
-                         default_width=680, default_height=640)
-        tb = Adw.ToolbarView()
-        tb.add_top_bar(Adw.HeaderBar())
-        self.toast = Adw.ToastOverlay()
+                         default_width=980, default_height=680)
+        self.set_size_request(360, 480)
+        self.cats = build_categories(catalog)
+        self.fixes = catalog["fixes"]
+
+        # ---- right side: one page per topic, swapped by a Gtk.Stack ----
+        self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE)
+        for i, cat in enumerate(self.cats):
+            self.stack.add_named(self._topic_page(cat), f"cat{i}")
+        self.search_holder = Adw.Bin()            # filled while searching
+        self.stack.add_named(self.search_holder, "search")
+
+        self.toast = Adw.ToastOverlay(child=self.stack)
+        content_tb = Adw.ToolbarView(content=self.toast)
+        content_tb.add_top_bar(Adw.HeaderBar())
+        self.content_page = Adw.NavigationPage(title="LinuxFixIt", child=content_tb)
+
+        # ---- left side: search + topic list ----
+        self.search = Gtk.SearchEntry(placeholder_text="Search all fixes",
+                                      margin_start=12, margin_end=12,
+                                      margin_top=6, margin_bottom=6)
+        self.search.connect("search-changed", self._on_search)
+
+        self.topics = Gtk.ListBox(selection_mode=Gtk.SelectionMode.SINGLE)
+        self.topics.add_css_class("navigation-sidebar")
+        for cat in self.cats:
+            self.topics.append(self._topic_row(cat))
+        self.topics.connect("row-activated", self._on_topic)
+
+        topic_scroll = Gtk.ScrolledWindow(vexpand=True, child=self.topics,
+                                          hscrollbar_policy=Gtk.PolicyType.NEVER)
+        side_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        side_box.append(self.search)
+        side_box.append(topic_scroll)
+
+        side_header = Adw.HeaderBar(
+            title_widget=Adw.WindowTitle(title="LinuxFixIt",
+                                         subtitle="Self-service fixes"))
+        side_tb = Adw.ToolbarView(content=side_box)
+        side_tb.add_top_bar(side_header)
+        sidebar_page = Adw.NavigationPage(title="LinuxFixIt", child=side_tb)
+
+        # ---- put the two sides together ----
+        self.split = Adw.NavigationSplitView(sidebar=sidebar_page,
+                                             content=self.content_page)
+        self.split.set_min_sidebar_width(230)
+        self.split.set_max_sidebar_width(300)
+        self.split.set_sidebar_width_fraction(0.28)
+        self.set_content(self.split)
+
+        # Narrow window (e.g. half a laptop screen): show one side at a time.
+        bp = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-width: 640sp"))
+        bp.add_setter(self.split, "collapsed", True)
+        self.add_breakpoint(bp)
+
+        # Start on the first topic (the label printer).
+        first = self.topics.get_row_at_index(0)
+        if first is not None:
+            self.topics.select_row(first)
+            self._show_topic(0)
+
+    # ---------- building blocks ----------
+
+    def _topic_row(self, cat):
+        box = Gtk.Box(spacing=12, margin_top=8, margin_bottom=8,
+                      margin_start=6, margin_end=6)
+        box.append(Gtk.Image(icon_name=cat["icon"]))
+        box.append(Gtk.Label(label=cat["name"], xalign=0, hexpand=True,
+                             wrap=True))
+        return Gtk.ListBoxRow(child=box)
+
+    def _topic_page(self, cat):
         page = Adw.PreferencesPage()
-        cats = {}
-        for fix in catalog["fixes"]:
-            cats.setdefault(fix.get("category", "General"), []).append(fix)
-        for name, fixes in cats.items():
-            grp = Adw.PreferencesGroup(title=name)
-            for fix in fixes:
+        featured = [f for f in cat["fixes"] if f.get("featured")]
+        others = [f for f in cat["fixes"] if not f.get("featured")]
+        for fix in featured:
+            hero = Adw.PreferencesGroup()
+            hero.add(self._hero(fix, cat["icon"]))
+            page.add(hero)
+        if others:
+            grp = Adw.PreferencesGroup(
+                title=cat["name"] if not featured else "More",
+                description=cat["description"] if not featured else "")
+            for fix in others:
                 grp.add(self._row(fix))
             page.add(grp)
-        sw = Gtk.ScrolledWindow()
-        sw.set_child(page)
-        sw.set_vexpand(True)
-        sw.set_overlay_scrolling(False)   # always-visible scrollbar on the right
-        self.toast.set_child(sw)
-        tb.set_content(self.toast)
-        self.set_content(tb)
+        return page
+
+    def _hero(self, fix, icon):
+        """Big, centred card for the one action people use most."""
+        # The box fills the width; the labels centre their own text and wrap only
+        # when the window is really narrow.
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12,
+                      margin_top=24, margin_bottom=12)
+        img = Gtk.Image(icon_name=fix.get("icon", icon), pixel_size=96)
+        img.add_css_class("dim-label")
+        title = Gtk.Label(label=fix["title"], wrap=True, xalign=0.5,
+                          justify=Gtk.Justification.CENTER)
+        title.add_css_class("title-1")
+        desc = Gtk.Label(label=" ".join(fix.get("description", "").split()),
+                         wrap=True, xalign=0.5, justify=Gtk.Justification.CENTER)
+        desc.add_css_class("dim-label")
+        btn = Gtk.Button(label=fix.get("button_label", "Fix it"),
+                         halign=Gtk.Align.CENTER, margin_top=12)
+        btn.add_css_class("suggested-action")
+        btn.add_css_class("pill")
+        btn.connect("clicked", self._run, fix)
+        for w in (img, title, desc, btn):
+            box.append(w)
+        return box
 
     def _row(self, fix):
         row = Adw.ActionRow(title=fix["title"], subtitle=fix.get("description", ""))
@@ -403,18 +527,68 @@ class FixHelperWindow(Adw.ApplicationWindow):
                 badge.set_valign(Gtk.Align.CENTER)
                 row.add_suffix(badge)
             else:
+                # Lock icon: the fix asks for an admin password (directly, or from
+                # inside its script, like the FollowMe card: needs_admin: true).
+                if priv == "root" or fix.get("needs_admin"):
+                    lock = Gtk.Image(icon_name="system-lock-screen-symbolic",
+                                     tooltip_text="An administrator password will be requested")
+                    lock.add_css_class("dim-label")
+                    row.add_suffix(lock)
                 btn = Gtk.Button(label=fix.get("button_label", "Fix it"),
                                  valign=Gtk.Align.CENTER)
                 btn.add_css_class("suggested-action")
-                if priv == "root":
-                    btn.set_tooltip_text("An administrator password will be requested")
                 btn.connect("clicked", self._run, fix)
                 row.add_suffix(btn)
         elif fix["type"] == "manual":
-            btn = Gtk.Button(label="Show steps", valign=Gtk.Align.CENTER)
-            btn.connect("clicked", self._steps, fix)
-            row.add_suffix(btn)
+            # The whole row is the button: click anywhere to open the steps.
+            row.set_activatable(True)
+            row.add_suffix(Gtk.Image(icon_name="go-next-symbolic"))
+            row.connect("activated", lambda _r, f=fix: self._steps(None, f))
         return row
+
+    # ---------- navigation ----------
+
+    def _show_topic(self, index):
+        cat = self.cats[index]
+        self.stack.set_visible_child_name(f"cat{index}")
+        self.content_page.set_title(cat["name"])
+
+    def _on_topic(self, _list, row):
+        if self.search.get_text():
+            self.search.set_text("")             # leaving search mode
+        self._show_topic(row.get_index())
+        self.split.set_show_content(True)        # narrow window: slide to the topic
+
+    def _on_search(self, entry):
+        text = entry.get_text().strip().lower()
+        if not text:
+            row = self.topics.get_selected_row()
+            self._show_topic(row.get_index() if row else 0)
+            return
+        page = Adw.PreferencesPage()
+        hits = 0
+        for cat in self.cats:
+            matches = [f for f in cat["fixes"]
+                       if text in f["title"].lower()
+                       or text in f.get("description", "").lower()
+                       or text in cat["name"].lower()]
+            if matches:
+                grp = Adw.PreferencesGroup(title=cat["name"])
+                for fix in matches:
+                    grp.add(self._row(fix))
+                page.add(grp)
+                hits += len(matches)
+        if hits:
+            self.search_holder.set_child(page)
+        else:
+            self.search_holder.set_child(Adw.StatusPage(
+                icon_name="system-search-symbolic", title="No fixes found",
+                description="Try another word, or pick a topic on the left."))
+        self.stack.set_visible_child_name("search")
+        self.content_page.set_title("Search")
+        self.split.set_show_content(True)
+
+    # ---------- actions ----------
 
     def _steps(self, _b, fix):
         log_feedback(fix["id"], "steps_opened")
@@ -465,7 +639,7 @@ class FixHelperWindow(Adw.ApplicationWindow):
     # After the script finishes, update the live output window with the final status and re-enable the button.
     def _done(self, fix, button, win, rc):
         button.set_sensitive(True)
-        button.set_label("Fix it")
+        button.set_label(fix.get("button_label", "Fix it"))   # back to its own label
         if rc in (126, 127):
             win.set_done(False)
             win.append_line("\nCancelled — administrator authentication is required.\n")
