@@ -93,12 +93,17 @@ fi
 
 echo "Preflight OK: printer reachable and LPR port open."
 
-# ---- 3. Input form ----
+# ---- 3a. Label text: own window, so Enter makes a new line ----
+TEXT=$(zenity --text-info --editable --width=420 --height=220 \
+    --title="Print a label: text (Enter = new line)" \
+    --ok-label="Next" --cancel-label="Cancel" < /dev/null) \
+    || { echo "Cancelled by user at text box."; exit 0; }
+
+# ---- 3b. Options form (no text field here any more) ----
 FORM=$(zenity --forms --width=420 --title="Print a label" \
     --ok-label="Print label" --cancel-label="Cancel" \
     --text="Printer: ${PRINTER_IP}   (LPR / binary_p1)" \
     --separator="^" \
-    --add-entry="Text to print" \
     --add-combo="Tape width (mm)" --combo-values="12|3.5|6|9|18|24|36" \
     --add-entry="Copies" \
     --add-combo="Bold" --combo-values="No|Yes" \
@@ -106,12 +111,11 @@ FORM=$(zenity --forms --width=420 --title="Print a label" \
     --add-combo="Chain" --combo-values="Yes|No") \
     || { echo "Cancelled by user at form."; exit 0; }
 
-TEXT=$(echo "$FORM"     | cut -d'^' -f1)
-TAPE=$(echo "$FORM"     | cut -d'^' -f2)
-COPIES=$(echo "$FORM"   | cut -d'^' -f3)
-BOLD=$(echo "$FORM"     | cut -d'^' -f4)
-HALFCUT=$(echo "$FORM"  | cut -d'^' -f5)
-CHAIN=$(echo "$FORM"    | cut -d'^' -f6)
+TAPE=$(echo "$FORM"     | cut -d'^' -f1)
+COPIES=$(echo "$FORM"   | cut -d'^' -f2)
+BOLD=$(echo "$FORM"     | cut -d'^' -f3)
+HALFCUT=$(echo "$FORM"  | cut -d'^' -f4)
+CHAIN=$(echo "$FORM"    | cut -d'^' -f5)
 
 # ---- 4. Validate ----
 [ -n "$TEXT" ] || fail "No text was entered. Please run again and type the label text."
@@ -131,7 +135,7 @@ HALFCUT_FLAG=""
 
 # Chain defaults ON (one job = one blank leader); only OFF if user chose No.
 CHAIN_FLAG=""
-[ "$CHAIN" = "No" ] && CHAIN_FLAG="--no-chain"
+[ "$CHAIN" = "No" ] || CHAIN_FLAG="--chain"
 
 # ---- 5. Print ----
 echo "Printing: '$TEXT'  tape=${TAPE}mm  copies=${COPIES}  bold=${BOLD:-No}  half-cut=${HALFCUT:-Yes}  chain=${CHAIN:-Yes}"
