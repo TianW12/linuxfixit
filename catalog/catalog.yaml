@@ -2,10 +2,108 @@
 # type: script | manual      privilege: none | root
 format_version: 1
 
+# Sidebar topics, top to bottom. "name" must match the "category" of the fixes.
+# icon: a symbolic icon name from the desktop's icon theme (shown in the sidebar).
+# A fix with "featured: true" is shown as a big card with one large button at
+# the top of its topic. Topics not listed here are added at the end.
+categories:
+  - name: "Label printer"
+    icon: "insert-text-symbolic"
+    description: "Print text labels on the Brother PT-P950NW."
+  - name: "FollowMe printing"
+    icon: "printer-network-symbolic"
+    description: "Print to the FollowMe copiers and pick up your jobs with your card."
+  - name: "Network"
+    icon: "network-wireless-symbolic"
+    description: "Wi-Fi connection problems."
+  - name: "Network drives"
+    icon: "folder-remote-symbolic"
+    description: "Your P and Q drives."
+  - name: "Domain / Login"
+    icon: "avatar-default-symbolic"
+    description: "Signing in to this computer."
+  - name: "Office applications"
+    icon: "x-office-document-symbolic"
+    description: "Microsoft 365 shortcuts and OnlyOffice."
+  - name: "Optional software"
+    icon: "system-software-install-symbolic"
+    description: "Extra programs you can install."
+
 fixes:
 
-  # ===== 3 v0 PRIORITIES =====
+  # Order inside a topic = order in this list. Topic order = "categories" above.
 
+  # ===== LABEL PRINTER =====
+  # Print a label directly to the Brother PT-P950NW network label printer.
+  # No Brother driver/SDK/serial number needed -- only the printer IP and a
+  # network path to it (same subnet). The script runs a preflight check
+  # (ping + LPR port 515), then pops up a form for text/width/copies/bold.
+  - id: print-label
+    title: "Print a label (Brother PT-P950NW)"
+    description: >
+      Print a text label on the Brother PT-P950NW. The computer must be on the
+      same network (subnet) as the printer. A short check runs first; if it
+      passes, you can set the text, tape width, number of copies, and bold.
+    category: "Label printer"
+    featured: true
+    icon: "document-print-symbolic"     # big picture on the card
+    type: script
+    privilege: none
+    script: print-label.sh
+    button_label: "Print label"
+
+  # ===== FOLLOWME PRINTING =====
+  # Set up (or move) the FollowMe copier queue. Two halves:
+  #   setup-followme-printer.sh       runs as the user: asks destination, which old
+  #                                   queues to remove, and the DTU login (zenity)
+  #   setup-followme-printer-root.sh  started by the first via pkexec: tests the login,
+  #                                   writes print-sustain.creds, installs the
+  #                                   smbspool-auth courier, creates the queue.
+  # privilege is "none" on purpose: pop-ups cannot open from a pkexec (root) script,
+  # so the user half asks the questions and calls pkexec itself.
+  - id: followme-printer-setup
+    title: "FollowMe printer: set up or change the print queue"
+    description: >
+      Connects this PC to a FollowMe copier queue: asks for the queue name,
+      removes old FollowMe queues you tick (plotters are never touched), and
+      saves your DTU login so you are not asked for it on every print.
+      An administrator password will be requested.
+    category: "FollowMe printing"
+    needs_admin: true      # its script asks for the admin password itself
+    type: script
+    privilege: none
+    script: setup-followme-printer.sh
+    button_label: "Set up printer"
+
+
+  # ===== NETWORK =====
+  - id: fix-dtusecure-wifi
+    title: "Auto-connect to DTUsecure (stop the KDE Wallet prompt)"
+    description: >
+      Stores your DTUsecure password system-wide so the laptop connects
+      automatically at startup, instead of falling back to DTUguest and
+      asking for the KDE Wallet password.
+    category: "Network"
+    type: script
+    privilege: none
+    script: fix-dtusecure-wifi.sh
+
+
+  # ===== NETWORK DRIVES =====
+  # Clear stalled P & Q network drives
+  - id: clear-network-drives
+    title: "Clear stalled network drives (P and Q)"
+    description: >
+      If your P and Q drives show a red X even after running the mount script,
+      this clears the stale connection so you can try again from a clean state.
+      An administrator password will be requested.
+    category: "Network drives"
+    type: script
+    privilege: root
+    script: clear-network-drives.sh
+
+
+  # ===== DOMAIN / LOGIN =====
   # 1. Quicker domain login (needs root -> pkexec password popup)
   - id: sssd-slow-login
     title: "Domain login takes very long"
@@ -17,6 +115,8 @@ fixes:
     privilege: root
     script: fix-sssd-login.sh
 
+
+  # ===== OFFICE APPLICATIONS =====
   # 2a. Install all M365 web app icons (global, needs root)
   - id: m365-webapps-install
     title: "Add web shortcuts for Microsoft 365 (Outlook, Word, Excel, PowerPoint, Teams)"
@@ -52,48 +152,6 @@ fixes:
     privilege: root
     script: uninstall-m365-webapps.sh
 
-  # ===== Wifi  =====
-  - id: fix-dtusecure-wifi
-    title: "Auto-connect to DTUsecure (stop the KDE Wallet prompt)"
-    description: >
-      Stores your DTUsecure password system-wide so the laptop connects
-      automatically at startup, instead of falling back to DTUguest and
-      asking for the KDE Wallet password.
-    category: "Network"
-    type: script
-    privilege: none
-    script: fix-dtusecure-wifi.sh
-
-  # ===== PRINTERS =====
-  # Print a label directly to the Brother PT-P950NW network label printer.
-  # No Brother driver/SDK/serial number needed -- only the printer IP and a
-  # network path to it (same subnet). The script runs a preflight check
-  # (ping + LPR port 515), then pops up a form for text/width/copies/bold.
-  - id: print-label
-    title: "Print a label (Brother PT-P950NW)"
-    description: >
-      Print a text label on the Brother PT-P950NW. The computer must be on the
-      same network (subnet) as the printer. A short check runs first; if it
-      passes, you can set the text, tape width, number of copies, and bold.
-    category: "Printers"
-    type: script
-    privilege: none
-    script: print-label.sh
-    button_label: "Print label"
-
-  # ===== OFFICE / NETWORK DRIVES =====
-  # Clear stalled P & Q network drives
-  - id: clear-network-drives
-    title: "Clear stalled network drives (P and Q)"
-    description: >
-      If your P and Q drives show a red X even after running the mount script,
-      this clears the stale connection so you can try again from a clean state.
-      An administrator password will be requested.
-    category: "Network drives"
-    type: script
-    privilege: root
-    script: clear-network-drives.sh
-
   # OnlyOffice access to network drives (user-level, NO password)
   - id: onlyoffice-netdrives
     title: "OnlyOffice cannot access network drives"
@@ -106,7 +164,6 @@ fixes:
 
 
   # ===== OPTIONAL SOFTWARE =====
-
   # Cisco VPN - interactive installer, so manual steps
   - id: dtu-vpn-install
     title: "Install Cisco VPN (DTU)"
@@ -141,8 +198,7 @@ fixes:
       - "Under 'Workspace app for Linux', download the Debian package (.deb) for 64-bit into your Downloads folder."
       - "Come back here and click 'Fix it' below."
 
-
-  # ===== PRINTERS =====
+  # ===== DISABLED (kept for later) =====
 
   # Brother PT-P950NW label printer - download Brother's Linux drivers, then
   # click "Fix it" to finish (mirrors the Citrix download-then-finish flow).
