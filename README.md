@@ -70,15 +70,15 @@ The fixes currently shipped in `catalog/catalog.yaml`:
 
 | Category | Title | Type | Admin? | Script |
 |---|---|---|---|---|
+| Printers | Print a label (Brother PT-P950NW) | script | no | `print-label.sh` |
+| Printers | FollowMe printer: set up or change the print queue | script | yes (asks itself) | `setup-followme-printer.sh` + `setup-followme-printer-root.sh` |
+| Network | Auto-connect to DTUsecure (stop wallet prompt) | script | no | `fix-dtusecure-wifi.sh` |
+| Network drives | Clear stalled network drives (P and Q) | script | yes | `clear-network-drives.sh` |
 | Domain / Login | Domain login takes very long | script | yes | `fix-sssd-login.sh` |
 | Office applications | Add web shortcuts for Microsoft 365 | script | yes | `install-m365-webapps.sh` |
 | Office applications | Add a web shortcut for Outlook | script | yes | `install-outlook-webapp.sh` |
 | Office applications | Remove the Microsoft 365 web shortcuts | script | yes | `uninstall-m365-webapps.sh` |
 | Office applications | OnlyOffice cannot access network drives | script | no | `onlyoffice-qdrev.sh` |
-| Network | Auto-connect to DTUsecure (stop wallet prompt) | script | no | `fix-dtusecure-wifi.sh` |
-| Network drives | Clear stalled network drives (P and Q) | script | yes | `clear-network-drives.sh` |
-| Printers | Print a label (Brother PT-P950NW) | script | no | `print-label.sh` |
-| Printers | Set up the FollowMe printer (new print server or queue) | script | yes (asks itself) | `setup-followme-printer.sh` + `setup-followme-printer-root.sh` |
 | Optional software | Install Cisco VPN (DTU) | manual | — | (steps only) |
 | Optional software | Install Citrix Workspace | manual + action | yes | `citrix-install.sh` |
 
