@@ -31,13 +31,15 @@ ROOT_HALF="$HERE/setup-followme-printer-root.sh"
 CONFIG="/etc/linuxfixit/config.yaml"
 TITLE="Set up the FollowMe printer"
 
-# Some PCs have a language setting (locale) that is not installed. Programs then fall
-# back to plain ASCII, and zenity refuses any text with characters like the bullet or
-# arrow in our summary box. C.UTF-8 is always present on Ubuntu, so use that instead.
-case "$(locale charmap 2>/dev/null)" in
-    UTF-8) ;;
-    *) export LC_ALL=C.UTF-8 ;;
-esac
+# Some PCs have a language setting (locale) that is not installed -- often only ONE
+# part of it, like the date format. Programs then fall back to plain ASCII, and zenity
+# refuses any text with other characters. So ask the same question zenity asks at
+# start-up ("can I load ALL parts of the language setting?"). If not, use C.UTF-8,
+# which is always present on Ubuntu.
+if ! python3 -c 'import locale; locale.setlocale(locale.LC_ALL, "")' 2>/dev/null \
+   || [ "$(locale charmap 2>/dev/null)" != "UTF-8" ]; then
+    export LC_ALL=C.UTF-8
+fi
 
 have_zenity() { command -v zenity >/dev/null 2>&1; }
 
@@ -157,9 +159,9 @@ P=$(zenity --password --title="$TITLE: password for $DOMAIN\\$U") || cancelled
 
 # ---- 3. Summary, then hand over to the root half ---------------------------------
 SUMMARY="This will:\n\n"
-if [ -n "$REMOVE" ]; then SUMMARY+="  • remove: ${REMOVE//|/, }\n"; fi
-SUMMARY+="  • create: $LOCAL_NAME\n      → smbspool-auth://$SERVER/$QUEUE\n"
-SUMMARY+="  • save the login for $DOMAIN\\\\$U (readable only by the print system)\n\n"   # \\\\ = one \ after zenity
+if [ -n "$REMOVE" ]; then SUMMARY+="  - remove: ${REMOVE//|/, }\n"; fi
+SUMMARY+="  - create: $LOCAL_NAME\n      -> smbspool-auth://$SERVER/$QUEUE\n"
+SUMMARY+="  - save the login for $DOMAIN\\\\$U (readable only by the print system)\n\n"   # \\\\ = one \ after zenity
 SUMMARY+="An administrator password is asked for next."
 zenity --question --width=520 --title="$TITLE" --ok-label="Set up printer" --text="$SUMMARY" || cancelled
 
