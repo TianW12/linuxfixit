@@ -59,6 +59,7 @@ and scripts). To adapt to a new site you edit YAML, not code.
 - `packaging/build.sh` — builds the `.deb` package (version from git tag)
 - `packaging/make-apt-repo.sh` — builds a signed APT repository
 - `packaging/setup-repo.sh` — user-side script to subscribe to auto-updates
+- `catalog/fixes/update-linuxfixit.sh` — what the **Check for updates** button runs
 - `packaging/linuxfixit.desktop` — app launcher entry
 - `.github/workflows/release.yml` — CI: build + sign + publish on a `v*` tag
 - `config.example.yaml` — template config (safe, fake values)
@@ -241,6 +242,11 @@ Pushing a `v*` tag triggers `.github/workflows/release.yml`, which:
 
 User machines that ran `setup-repo.sh` (Method A) then receive the update
 through the normal system updater.
+
+Users can also click **Check for updates** at the bottom of the sidebar. It runs
+`catalog/fixes/update-linuxfixit.sh` as admin, which asks the APT repo for a
+newer version and installs it. On a PC installed from a `.deb` file (Method B),
+the first click also subscribes the PC to the repo.
 
 ```mermaid
 flowchart TD

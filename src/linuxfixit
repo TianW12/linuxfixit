@@ -25,6 +25,15 @@ ETC_CONFIG = "/etc/linuxfixit/config.yaml"
 FEEDBACK_DIR = os.path.expanduser("~/.local/share/linuxfixit")
 FEEDBACK_FILE = os.path.join(FEEDBACK_DIR, "feedback.csv")
 
+# The "Check for updates" button runs this like any other root fix.
+UPDATE_FIX = {
+    "id": "self-update",
+    "title": "Update LinuxFixIt",
+    "script": "update-linuxfixit.sh",
+    "privilege": "root",
+    "button_label": "Check for updates",
+}
+
 
 def catalog_dir():
     # Run from a source checkout (./src/linuxfixit) -> use the catalog next to it,
@@ -451,6 +460,13 @@ class FixHelperWindow(Adw.ApplicationWindow):
         side_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         side_box.append(self.search)
         side_box.append(topic_scroll)
+
+        update_btn = Gtk.Button(label=UPDATE_FIX["button_label"],
+                                margin_start=12, margin_end=12,
+                                margin_top=6, margin_bottom=12)
+        update_btn.add_css_class("flat")
+        update_btn.connect("clicked", self._run, UPDATE_FIX)
+        side_box.append(update_btn)
 
         side_header = Adw.HeaderBar(
             title_widget=Adw.WindowTitle(title="LinuxFixIt",

@@ -35,7 +35,7 @@ Package: linuxfixit
 Version: ${VERSION}
 Architecture: all
 Maintainer: IT Support <it@example.com>
-Depends: python3, python3-gi, python3-yaml, gir1.2-gtk-4.0, gir1.2-adw-1, pkexec | policykit-1, python3-pil, zenity, curl
+Depends: python3, python3-gi, python3-yaml, gir1.2-gtk-4.0, gir1.2-adw-1, pkexec | policykit-1, python3-pil, zenity, curl, gnupg
 Section: utils
 Priority: optional
 Description: Self-service fix tool for common problems
@@ -46,6 +46,8 @@ CTRL
 install -m 755 src/linuxfixit "$PKG/usr/bin/linuxfixit"
 cp -r catalog "$PKG/usr/share/linuxfixit/catalog"
 install -m 644 packaging/linuxfixit.desktop "$PKG/usr/share/applications/"
+# lets the "Check for updates" button subscribe a PC that was installed from a .deb file
+install -m 644 packaging/setup-repo.sh "$PKG/usr/share/linuxfixit/setup-repo.sh"
 # ship ONLY the fake example to /etc/linuxfixit/  (never the real config.yaml)
 install -m 644 config.example.yaml "$PKG/etc/linuxfixit/config.example.yaml"
 chmod 755 "$PKG"/usr/share/linuxfixit/catalog/fixes/*.sh
