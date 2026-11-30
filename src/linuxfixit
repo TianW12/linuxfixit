@@ -27,9 +27,12 @@ FEEDBACK_FILE = os.path.join(FEEDBACK_DIR, "feedback.csv")
 
 
 def catalog_dir():
-    if os.path.isfile(os.path.join(SYSTEM_CATALOG_DIR, "catalog.yaml")):
-        return SYSTEM_CATALOG_DIR
-    return os.path.abspath(DEV_CATALOG_DIR)
+    # Run from a source checkout (./src/linuxfixit) -> use the catalog next to it,
+    # so new cards can be tested even when the .deb is also installed.
+    # The installed /usr/bin/linuxfixit has no ../catalog, so it uses the system one.
+    if os.path.isfile(os.path.join(DEV_CATALOG_DIR, "catalog.yaml")):
+        return os.path.abspath(DEV_CATALOG_DIR)
+    return SYSTEM_CATALOG_DIR
 
 
 def load_catalog():
