@@ -6,7 +6,8 @@
 # through pkexec runs as root WITHOUT access to that desktop.
 #
 # Flow:
-#   0. Ask for the destination: print server + queue name on that server.
+#   0. Ask for the destination: only the queue name (the server comes from config.yaml;
+#      a pasted \\server\queue path also works).
 #   1. Find existing FollowMe queues on this PC and let the user tick which to remove.
 #      Plotter queues (BYG-*, *Plot*, socket://) are never offered.
 #   2. Ask for the DTU login (username + password) for the login file.
@@ -62,18 +63,41 @@ LOCAL_NAME="$(cfg followme_local_name "FollowMe-MFP-PCL")"
 DOMAIN="$(cfg followme_domain "WIN")"
 
 # ---- 0. Destination ---------------------------------------------------------------
-# The address of a printer is  smbspool-auth://SERVER/QUEUE  -- we ask for the two parts.
-SERVER=$(zenity --entry --width=460 --title="$TITLE" \
-    --text="Step 1 of 3: the print server\n\nThe host name of the FollowMe print server, for example print.sustain.dtu.dk.\nAsk IT if you are not sure. It is NOT the copier's own name." \
-    --entry-text="$DEF_SERVER") || cancelled
-SERVER="$(printf '%s' "$SERVER" | tr -d '[:space:]')"
-[[ "$SERVER" =~ ^[A-Za-z0-9.-]+$ ]] || fail "\"$SERVER\" does not look like a host name (letters, digits, dots and dashes only)."
+# The address of a printer is  smbspool-auth://SERVER/QUEUE.
+# The SERVER comes from config.yaml (followme_server), so users only type the QUEUE.
+# They may also paste the whole Windows path, e.g. \\print.example.com\Queue-Name:
+# then the server in the path wins.
+SERVER="$DEF_SERVER"
+# zenity reads \ as an escape (like \n), so the example path is written with doubled backslashes.
+EXAMPLE_PATH='\\\\server\\FollowMe-MFP-KM-PCL'
 
-QUEUE=$(zenity --entry --width=460 --title="$TITLE" \
-    --text="The queue name ON the print server, for example FollowMe-MFP-KM-PCL.\n\nTip: the script checks that this name exists before it changes anything." \
+QUEUE=$(zenity --entry --width=480 --title="$TITLE" \
+    --text="The new print queue\n\nType the queue name, for example FollowMe-MFP-KM-PCL.\nYou can also paste the full path from IT, like ${EXAMPLE_PATH}.${SERVER:+\n\nPrint server: $SERVER}" \
     --entry-text="$DEF_QUEUE") || cancelled
 QUEUE="$(printf '%s' "$QUEUE" | tr -d '[:space:]')"
+
+# Accept a pasted path:  \\server\queue   //server/queue   smb://server/queue
+case "$QUEUE" in
+    smb://*|smbspool-auth://*) QUEUE="${QUEUE#*://}" ;;
+    \\\\*|//*)             QUEUE="${QUEUE:2}" ;;
+esac
+QUEUE="${QUEUE//\\//}"                 # backslashes -> slashes
+QUEUE="${QUEUE%/}"                      # drop a trailing slash
+if [[ "$QUEUE" == */* ]]; then          # "server/queue": split it
+    SERVER="${QUEUE%%/*}"
+    QUEUE="${QUEUE##*/}"
+fi
+
+# No server in the config and none pasted: ask for it (other sites, first setup).
+if [ -z "$SERVER" ]; then
+    SERVER=$(zenity --entry --width=480 --title="$TITLE" \
+        --text="The print server\n\nThe host name of the FollowMe print server, for example print.example.com.\nTip: set followme_server in $CONFIG so nobody has to type it." \
+        --entry-text="") || cancelled
+    SERVER="$(printf '%s' "$SERVER" | tr -d '[:space:]')"
+fi
+[[ "$SERVER" =~ ^[A-Za-z0-9.-]+$ ]] || fail "\"$SERVER\" does not look like a host name (letters, digits, dots and dashes only)."
 [[ "$QUEUE" =~ ^[A-Za-z0-9._-]+$ ]] || fail "\"$QUEUE\" does not look like a queue name (letters, digits, . _ - only)."
+echo "Destination: smbspool-auth://$SERVER/$QUEUE"
 
 # ---- 1. Which old queues to remove? -----------------------------------------------
 # A queue is a FollowMe candidate if its NAME starts with FollowMe- or its ADDRESS uses
@@ -95,7 +119,7 @@ if [ ${#CANDIDATES[@]} -gt 0 ]; then
         LIST_ARGS+=(TRUE "${CANDIDATES[i]}" "${CANDIDATES[i+1]}")
     done
     REMOVE=$(zenity --list --checklist --width=720 --height=320 --title="$TITLE" \
-        --text="Step 2 of 3: old FollowMe queues on this PC\n\nTicked queues are removed before the new one is created. Untick any you want to keep.\nPlotter queues are not listed and are never touched." \
+        --text="Old FollowMe queues on this PC\n\nTicked queues are removed before the new one is created. Untick any you want to keep.\nPlotter queues are not listed and are never touched." \
         --column="Remove" --column="Queue on this PC" --column="Current address" \
         --separator="|" "${LIST_ARGS[@]}") || cancelled
 else
@@ -105,7 +129,7 @@ fi
 # ---- 2. Login for the login file ----------------------------------------------------
 DEF_USER="${USER:-}"; DEF_USER="${DEF_USER##*\\}"; DEF_USER="${DEF_USER%%@*}"
 U=$(zenity --entry --width=460 --title="$TITLE" \
-    --text="Step 3 of 3: your DTU login\n\nThe copier shows your jobs when you swipe your card, so every job must carry your name.\nShort username only (for example abcd, not abcd@dtu.dk). The domain $DOMAIN is added for you." \
+    --text="Your DTU login\n\nThe copier shows your jobs when you swipe your card, so every job must carry your name.\nShort username only (for example abcd, not abcd@dtu.dk). The domain $DOMAIN is added for you." \
     --entry-text="$DEF_USER") || cancelled
 U="${U##*\\}"; U="${U%%@*}"; U="$(printf '%s' "$U" | tr -d '[:space:]')"
 [[ "$U" =~ ^[A-Za-z0-9._-]+$ ]] || fail "\"$U\" does not look like a DTU username."
@@ -117,7 +141,7 @@ P=$(zenity --password --title="$TITLE: password for $DOMAIN\\$U") || cancelled
 SUMMARY="This will:\n\n"
 if [ -n "$REMOVE" ]; then SUMMARY+="  • remove: ${REMOVE//|/, }\n"; fi
 SUMMARY+="  • create: $LOCAL_NAME\n      → smbspool-auth://$SERVER/$QUEUE\n"
-SUMMARY+="  • save the login for $DOMAIN\\$U (readable only by the print system)\n\n"
+SUMMARY+="  • save the login for $DOMAIN\\\\$U (readable only by the print system)\n\n"   # \\\\ = one \ after zenity
 SUMMARY+="An administrator password is asked for next."
 zenity --question --width=520 --title="$TITLE" --ok-label="Set up printer" --text="$SUMMARY" || cancelled
 

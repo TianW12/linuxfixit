@@ -182,7 +182,7 @@ The app reads site-specific values from `/etc/linuxfixit/config.yaml`. Keys:
 | `vpn_url` | Cisco VPN manual card (`{vpn_url}` placeholder) | download page URL |
 | `citrix_url` | Citrix manual card (`{citrix_url}` placeholder) | download page URL |
 | `printer_ip` | `print-label.sh` (label printing) | `192.0.2.50` |
-| `followme_server`, `followme_queue` | FollowMe card (pre-fills the questions) | `print.example.com`, `FollowMe-Queue-Name` |
+| `followme_server`, `followme_queue` | FollowMe card: with `followme_server` set, users only enter the queue (or paste `\\server\queue`) | `print.example.com`, `FollowMe-Queue-Name` |
 | `followme_local_name`, `followme_domain` | FollowMe card | `FollowMe-MFP-PCL`, `WIN` |
 | `followme_ppd` | FollowMe card, only if no Konica PPD is on the PC | `/path/to/KOC751iUX.ppd` |
 
