@@ -31,6 +31,14 @@ ROOT_HALF="$HERE/setup-followme-printer-root.sh"
 CONFIG="/etc/linuxfixit/config.yaml"
 TITLE="Set up the FollowMe printer"
 
+# Some PCs have a language setting (locale) that is not installed. Programs then fall
+# back to plain ASCII, and zenity refuses any text with characters like the bullet or
+# arrow in our summary box. C.UTF-8 is always present on Ubuntu, so use that instead.
+case "$(locale charmap 2>/dev/null)" in
+    UTF-8) ;;
+    *) export LC_ALL=C.UTF-8 ;;
+esac
+
 have_zenity() { command -v zenity >/dev/null 2>&1; }
 
 fail() {   # fail MESSAGE  -> error box + message in the output window, then stop
@@ -39,7 +47,12 @@ fail() {   # fail MESSAGE  -> error box + message in the output window, then sto
     exit 1
 }
 
-cancelled() {   # the user pressed Cancel: stop quietly, nothing was changed
+cancelled() {   # a box ended without OK. Exit code 1 = the user pressed Cancel.
+    local rc=$?
+    if [ "$rc" -ne 1 ]; then   # anything else: zenity itself broke, which is NOT a success
+        echo "ERROR: a dialog box could not be shown (zenity exit code $rc). Nothing was changed."
+        exit 1
+    fi
     echo "Cancelled. Nothing was changed."
     exit 0
 }
