@@ -78,6 +78,16 @@ def linkify(text):
     parts.append(html.escape(text[last:]))
     return "".join(parts)
 
+# Known harmless desktop warnings that only confuse users in the output window.
+# KDE writes "gtk-modules" (a GTK 3 setting) into ~/.config/gtk-4.0/settings.ini;
+# GTK 4 (and so zenity) ignores it but prints a warning every time.
+NOISE = re.compile(r"Gtk-WARNING \*\*:.*Unknown key gtk-modules")
+
+
+def is_noise(line):
+    return bool(NOISE.search(line))
+
+
 def log_feedback(fix_id, event, detail=""):
     os.makedirs(FEEDBACK_DIR, exist_ok=True)
     new = not os.path.exists(FEEDBACK_FILE)
@@ -280,6 +290,8 @@ class ManualStepsWindow(Adw.Window):
             )
             # read one line at a time and stream it to the window
             for line in proc.stdout:
+                if is_noise(line):
+                    continue
                 GLib.idle_add(win.append_line, line)
             proc.wait()
             rc = proc.returncode
@@ -627,6 +639,8 @@ class FixHelperWindow(Adw.ApplicationWindow):
             )
             # read one line at a time and send to the window
             for line in proc.stdout:
+                if is_noise(line):
+                    continue
                 GLib.idle_add(win.append_line, line)
             proc.wait()
             rc = proc.returncode
