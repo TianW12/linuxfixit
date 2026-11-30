@@ -183,13 +183,19 @@ lpstat -d 2>/dev/null | grep -q "system default destination:" || lpadmin -d "$LO
 
 URI_NOW="$(LC_ALL=C lpstat -v "$LOCAL_NAME" 2>/dev/null | sed 's/.*: //')"
 [ "$URI_NOW" = "smbspool-auth://$SERVER/$QUEUE" ] || die "$LOCAL_NAME points to \"$URI_NOW\", not the new address."
-# Look only inside this printer's <Printer NAME> ... </Printer> block.
-AUTH_NOW="$(awk -v n="$LOCAL_NAME" '
-    $0 ~ "^<(Default)?Printer " n ">$" {inside=1; next}
-    inside && /^<\/(Default)?Printer>/ {exit}
-    inside && /^AuthInfoRequired/ {print; exit}' /etc/cups/printers.conf 2>/dev/null)"
-if [ -n "$AUTH_NOW" ] && [ "$AUTH_NOW" != "AuthInfoRequired none" ]; then
-    die "$LOCAL_NAME still asks for a login ($AUTH_NOW)."
+# Ask CUPS itself, not /etc/cups/printers.conf: CUPS writes that file to disk a few
+# seconds LATER, so right after re-creating a queue it can still show the old one.
+auth_required() {
+    lpoptions -p "$LOCAL_NAME" 2>/dev/null | grep -o 'auth-info-required=[^ ]*' | cut -d= -f2
+}
+AUTH_NOW="$(auth_required)"
+if [ -n "$AUTH_NOW" ] && [ "$AUTH_NOW" != "none" ]; then
+    echo "      CUPS reports auth-info-required=$AUTH_NOW; setting it to none again"
+    lpadmin -p "$LOCAL_NAME" -o auth-info-required=none 2>/dev/null
+    AUTH_NOW="$(auth_required)"
+fi
+if [ -n "$AUTH_NOW" ] && [ "$AUTH_NOW" != "none" ]; then
+    die "$LOCAL_NAME still asks for a login (auth-info-required=$AUTH_NOW). Run: sudo lpadmin -p $LOCAL_NAME -o auth-info-required=none"
 fi
 echo "      $LOCAL_NAME → $URI_NOW"
 echo
