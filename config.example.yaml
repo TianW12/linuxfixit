@@ -28,6 +28,6 @@ esp32_token: ""       # same text as TOKEN in b2_press_api.ino. Never commit the
 # Real host names go in the real config.yaml.
 followme_server: "print.example.com"
 followme_queue: "FollowMe-Queue-Name"        # queue name ON the print server
-followme_local_name: "FollowMe-MFP-PCL"      # queue name on this PC
+# followme_local_name: "My-Copier"          # name on this PC (default: same as followme_queue)
 followme_domain: "WIN"                       # Windows domain added before the username
 # followme_ppd: "/path/to/KOC751iUX.ppd"     # only if no Konica PPD is on the PC yet

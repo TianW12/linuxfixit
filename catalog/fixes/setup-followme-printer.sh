@@ -20,7 +20,7 @@
 # Defaults can be pre-filled from /etc/linuxfixit/config.yaml:
 #   followme_server:     "print.example.com"
 #   followme_queue:      "FollowMe-Queue-Name"     (the name ON the server)
-#   followme_local_name: "FollowMe-MFP-PCL"        (the name on this PC)
+#   followme_local_name: ""                        (name on this PC; empty = same as the queue)
 #   followme_domain:     "WIN"
 # Requires: zenity, pkexec (both in the .deb Depends).
 
@@ -59,7 +59,7 @@ have_zenity || { echo "ERROR: zenity is not installed. Install with: sudo apt-ge
 
 DEF_SERVER="$(cfg followme_server "")"
 DEF_QUEUE="$(cfg followme_queue "")"
-LOCAL_NAME="$(cfg followme_local_name "FollowMe-MFP-PCL")"
+LOCAL_NAME="$(cfg followme_local_name "")"   # empty = use the queue name (set below)
 DOMAIN="$(cfg followme_domain "WIN")"
 
 # ---- 0. Destination ---------------------------------------------------------------
@@ -98,6 +98,11 @@ fi
 [[ "$SERVER" =~ ^[A-Za-z0-9.-]+$ ]] || fail "\"$SERVER\" does not look like a host name (letters, digits, dots and dashes only)."
 [[ "$QUEUE" =~ ^[A-Za-z0-9._-]+$ ]] || fail "\"$QUEUE\" does not look like a queue name (letters, digits, . _ - only)."
 echo "Destination: smbspool-auth://$SERVER/$QUEUE"
+
+# The queue on this PC gets the same name as the queue on the server, unless
+# config.yaml says otherwise. Old names (e.g. FollowMe-MFP-PCL) show up in the
+# removal list below, because they start with FollowMe-.
+LOCAL_NAME="${LOCAL_NAME:-$QUEUE}"
 
 # ---- 1. Which old queues to remove? -----------------------------------------------
 # A queue is a FollowMe candidate if its NAME starts with FollowMe- or its ADDRESS uses
