@@ -179,7 +179,7 @@ lpadmin -p "$LOCAL_NAME" -E \
     || die "Could not create $LOCAL_NAME: $(tr -d '\n' < "$TMP/err")"
 cupsenable "$LOCAL_NAME"; cupsaccept "$LOCAL_NAME"
 # Only become the default printer if this PC has none yet.
-lpstat -d 2>/dev/null | grep -q "system default destination:" || lpadmin -d "$LOCAL_NAME"
+LC_ALL=C lpstat -d 2>/dev/null | grep -q "system default destination:" || lpadmin -d "$LOCAL_NAME"
 
 URI_NOW="$(LC_ALL=C lpstat -v "$LOCAL_NAME" 2>/dev/null | sed 's/.*: //')"
 [ "$URI_NOW" = "smbspool-auth://$SERVER/$QUEUE" ] || die "$LOCAL_NAME points to \"$URI_NOW\", not the new address."
