@@ -78,9 +78,9 @@ fixes:
 
   # ===== NETWORK =====
   - id: fix-dtusecure-wifi
-    title: "Auto-connect to DTUsecure (stop the KDE Wallet prompt)"
+    title: "Auto-connect to DTUsecure / eduroam (stop the KDE Wallet prompt)"
     description: >
-      Stores your DTUsecure password system-wide so the laptop connects
+      Stores your DTU Wi-Fi password (DTUsecure and eduroam) system-wide so the laptop connects
       automatically at startup, instead of falling back to DTUguest and
       asking for the KDE Wallet password.
     category: "Network"
