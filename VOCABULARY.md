@@ -9,3 +9,5 @@
 | package format | 软件包格式 | Ubuntu uses the .deb package format; Fedora uses .rpm. |
 | package manager | 包管理器 | The package manager (apt) installs the .deb and its dependencies. |
 | dependency | 依赖项 | apt installs every dependency the VPN client needs. |
+| wildcard | 通配符 | The wildcard `*` matches any version number in the file name. |
+| outdated | 过时的 | The old screenshots were outdated, so I removed them. |
