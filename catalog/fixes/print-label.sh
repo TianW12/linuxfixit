@@ -106,6 +106,7 @@ FORM=$(zenity --forms --width=420 --title="Print a label" \
     --separator="^" \
     --add-combo="Tape width (mm)" --combo-values="12|3.5|6|9|18|24|36" \
     --add-entry="Copies" \
+    --add-combo="Text size" --combo-values="Auto|Small|Medium|Large|Max" \
     --add-combo="Bold" --combo-values="No|Yes" \
     --add-combo="Half-cut" --combo-values="Yes|No" \
     --add-combo="Chain" --combo-values="Yes|No") \
@@ -113,9 +114,10 @@ FORM=$(zenity --forms --width=420 --title="Print a label" \
 
 TAPE=$(echo "$FORM"     | cut -d'^' -f1)
 COPIES=$(echo "$FORM"   | cut -d'^' -f2)
-BOLD=$(echo "$FORM"     | cut -d'^' -f3)
-HALFCUT=$(echo "$FORM"  | cut -d'^' -f4)
-CHAIN=$(echo "$FORM"    | cut -d'^' -f5)
+SIZE=$(echo "$FORM"     | cut -d'^' -f3)
+BOLD=$(echo "$FORM"     | cut -d'^' -f4)
+HALFCUT=$(echo "$FORM"  | cut -d'^' -f5)
+CHAIN=$(echo "$FORM"    | cut -d'^' -f6)
 
 # ---- 4. Validate ----
 [ -n "$TEXT" ] || fail "No text was entered. Please run again and type the label text."
@@ -125,6 +127,12 @@ case "$COPIES" in
     ''|*[!0-9]*) COPIES=1 ;;
 esac
 [ "$COPIES" -ge 1 ] 2>/dev/null || COPIES=1
+
+# Text size: empty or unknown -> auto (the old behaviour).
+case "$SIZE" in
+    Small|Medium|Large|Max) SIZE_ARG=$(echo "$SIZE" | tr 'A-Z' 'a-z') ;;
+    *) SIZE_ARG="auto" ;;
+esac
 
 BOLD_FLAG=""
 [ "$BOLD" = "Yes" ] && BOLD_FLAG="--bold"
@@ -138,7 +146,7 @@ CHAIN_FLAG=""
 [ "$CHAIN" = "No" ] || CHAIN_FLAG="--chain"
 
 # ---- 5. Print ----
-echo "Printing: '$TEXT'  tape=${TAPE}mm  copies=${COPIES}  bold=${BOLD:-No}  half-cut=${HALFCUT:-Yes}  chain=${CHAIN:-Yes}"
+echo "Printing: '$TEXT'  tape=${TAPE}mm  copies=${COPIES}  size=${SIZE_ARG}  bold=${BOLD:-No}  half-cut=${HALFCUT:-Yes}  chain=${CHAIN:-Yes}"
 echo ""
 
 python3 "$ENGINE" \
@@ -146,6 +154,7 @@ python3 "$ENGINE" \
     --tape "$TAPE" \
     --text "$TEXT" \
     --copies "$COPIES" \
+    --size "$SIZE_ARG" \
     $BOLD_FLAG $HALFCUT_FLAG $CHAIN_FLAG
 RC=$?
 

@@ -77,7 +77,45 @@ def load_font(bold, size):
             return ImageFont.truetype(path, size)
         except OSError:
             continue
-    return ImageFont.load_default()
+    try:
+        return ImageFont.load_default(size)   # Pillow >= 10.1: scalable fallback
+    except TypeError:
+        return ImageFont.load_default()       # old Pillow: tiny bitmap font
+
+
+# Text size choices. Each value = how much of the printable tape height the
+# visible ink of the WHOLE text block (all lines together) should fill.
+# "auto" keeps the original rule (font size = 75% of tape / number of lines).
+SIZES = {
+    "small":  0.45,
+    "medium": 0.60,
+    "large":  0.75,
+    "max":    0.90,
+}
+
+
+def _ink_box(text, font, spacing):
+    probe = ImageDraw.Draw(Image.new("L", (8, 8)))
+    return probe.multiline_textbbox((0, 0), text, font=font,
+                                    align="center", spacing=spacing)
+
+
+def pick_font(text, printable, bold, size_choice):
+    """Return (font, spacing) for the chosen text size."""
+    n_lines = max(text.count("\n") + 1, 1)
+    if size_choice not in SIZES:                           # "auto" (old behaviour)
+        size = max(int(printable * 0.75 / n_lines), 8)
+        return load_font(bold, size), max(int(size * 0.15), 1)
+
+    target = printable * SIZES[size_choice]
+    size = max(int(printable * 1.2 / n_lines), 8)          # start too big, shrink
+    while True:
+        font = load_font(bold, size)
+        spacing = max(int(size * 0.15), 1)
+        bbox = _ink_box(text, font, spacing)
+        if bbox[3] - bbox[1] <= target or size <= 8:
+            return font, spacing
+        size -= 1
 
 
 def _recv_ack(sock, where):
@@ -119,20 +157,18 @@ def send_lpr_job(host, port, queue, payload, job_name="label.prn", user="linuxfi
         _recv_ack(s, "data-body")
 
 
-def render_text(text, tape, bold, mirror, upside_down, text_y_offset):
+def render_text(text, tape, bold, mirror, upside_down, text_y_offset, size_choice="auto"):
     """Paint the label as a black-on-white image.
     Image height = across-tape (the pins); width = label length (raster lines).
 
     Supports multiple lines: put a newline in the text (the form/CLI converts a
     literal "\\n" into a real line break). The font auto-shrinks to fit all
-    lines on the tape, and the whole block is centered vertically."""
+    lines on the tape, and the whole block is centered vertically.
+
+    size_choice: "auto" (original rule) or a key of SIZES."""
     printable = tape["printable"]
 
-    n_lines = max(text.count("\n") + 1, 1)
-    # One line -> 75% of tape height (unchanged). More lines -> shrink to fit.
-    size = max(int(printable * 0.75 / n_lines), 8)
-    font = load_font(bold, size)
-    spacing = max(int(size * 0.15), 1)                      # gap between lines
+    font, spacing = pick_font(text, printable, bold, size_choice)
 
     # Measure the ACTUAL ink box (default anchor). bbox[0]/bbox[1] are the gaps
     # to the left/top of the visible pixels; subtracting them centers the real
@@ -148,7 +184,10 @@ def render_text(text, tape, bold, mirror, upside_down, text_y_offset):
     draw = ImageDraw.Draw(img)
 
     x = (width - tw) // 2 - int(bbox[0])                    # horizontal center
-    y = (printable - th) // 2 - int(bbox[1]) + text_y_offset  # true vertical center
+    # True vertical center plus the nudge, but never push ink off the tape.
+    top = (printable - th) // 2 + text_y_offset
+    top = max(0, min(top, printable - th))
+    y = top - int(bbox[1])
     draw.multiline_text((x, y), text, font=font, fill=0,
                         align="center", spacing=spacing)
 
@@ -261,6 +300,8 @@ def main():
     parser.add_argument("--text", required=True, help="Text to print")
     parser.add_argument("--copies", type=int, default=1, help="Number of labels")
     parser.add_argument("--bold", action="store_true", help="Use bold font")
+    parser.add_argument("--size", default="auto", choices=["auto", *SIZES],
+                        help="Text size: auto (old rule) or small/medium/large/max")
     parser.add_argument("--mirror", action="store_true", help="Flip left-right")
     parser.add_argument("--upside-down", action="store_true", help="Rotate 180")
     parser.add_argument("--y-offset", type=int, default=14,
@@ -284,13 +325,13 @@ def main():
     tape = TAPES[args.tape]
 
     img = render_text(args.text, tape, args.bold, args.mirror,
-                      args.upside_down, args.y_offset)
+                      args.upside_down, args.y_offset, args.size)
     lines = image_to_raster_lines(img, tape)
     jobs = build_jobs(lines, tape, args.copies, args.half_cut, args.chain)
 
     total_bytes = sum(len(j) for j in jobs)
     print(f"Label : '{args.text}' on {args.tape}mm tape"
-          f"{' (bold)' if args.bold else ''}")
+          f"{' (bold)' if args.bold else ''}, text size {args.size}")
     print(f"Copies: {args.copies}")
     print(f"Cut   : {'half-cut' if args.half_cut else 'full cut'}, "
           f"{'chain (connected, one cut at end, last ejected)' if args.chain else 'cut + eject each'}")
